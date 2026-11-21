@@ -56,6 +56,7 @@ export interface ExecuteOptions {
 }
 
 export const IMPORT_SECTIONS_INVALID = 'IMPORT_SECTIONS_INVALID';
+export const IMPORT_OPTIONS_INVALID = 'IMPORT_OPTIONS_INVALID';
 
 /**
  * Thrown before any request when the section list cannot be sent safely.
@@ -143,10 +144,17 @@ export async function executeImport(
   options: ExecuteOptions
 ): Promise<ImportExecuteResponse> {
   const chosen = normaliseSections(options?.sections);
+  if (typeof options.skipEdited !== 'boolean') {
+    // Tagged so callers can tell this pre-request failure from a lost
+    // connection: nothing was sent.
+    throw Object.assign(new TypeError('skipEdited must be a boolean'), {
+      code: IMPORT_OPTIONS_INVALID,
+    });
+  }
   const formData = new FormData();
   formData.append('file', file);
   formData.append('sections', chosen.join(','));
-  formData.append('skip_edited', String(options?.skipEdited));
+  formData.append('skip_edited', String(options.skipEdited));
   const response = await apiClient.postForm(
     `${BASE}/patient/${patientId}/import/execute`,
     formData

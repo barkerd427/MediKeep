@@ -11,6 +11,7 @@ import { apiClient } from './apiClient';
 import {
   type ExecuteOptions,
   executeImport,
+  IMPORT_OPTIONS_INVALID,
   IMPORT_SECTIONS_INVALID,
   InvalidImportSectionsError,
   getImportFormats,
@@ -171,6 +172,39 @@ describe('healthRecordImportService', () => {
         expect(mockPostForm).not.toHaveBeenCalled();
       }
     );
+
+    it.each([
+      ['undefined', undefined],
+      ['null', null],
+      ['a string', 'false'],
+      ['a number', 0],
+    ])(
+      'throws a TypeError when skipEdited is %s and makes no request',
+      async (_label, skipEdited) => {
+        const error = await executeImport(7, makeFile(), {
+          sections: ['condition'],
+          skipEdited: skipEdited as unknown as boolean,
+        }).catch((e: unknown) => e);
+        expect(error).toBeInstanceOf(TypeError);
+        expect((error as TypeError).message).toBe(
+          'skipEdited must be a boolean'
+        );
+        expect((error as TypeError & { code?: string }).code).toBe(
+          'IMPORT_OPTIONS_INVALID'
+        );
+        expect(IMPORT_OPTIONS_INVALID).toBe('IMPORT_OPTIONS_INVALID');
+        expect(mockPostForm).not.toHaveBeenCalled();
+      }
+    );
+
+    it('checks the sections before skipEdited', async () => {
+      const error = await executeImport(7, makeFile(), {
+        sections: [],
+        skipEdited: undefined as unknown as boolean,
+      }).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(InvalidImportSectionsError);
+      expect(mockPostForm).not.toHaveBeenCalled();
+    });
 
     it('trims and de-duplicates sections before sending', async () => {
       mockPostForm.mockResolvedValue({ data: {} });
