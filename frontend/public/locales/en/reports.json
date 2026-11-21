@@ -234,6 +234,154 @@
     },
     "title": "Export Health Records"
   },
+  "import": {
+    "acceptedFormats": "Accepted formats",
+    "actions": {
+      "goToDashboard": "Go to Dashboard",
+      "import": "Import",
+      "importAnother": "Import another file",
+      "preview": "Preview",
+      "runPreviewAgain": "Run preview again"
+    },
+    "ccdaMissing": {
+      "body": "This server accepts FHIR JSON only. C-CDA and MyChart zip files need the optional import package.",
+      "button": "How to enable it",
+      "title": "C-CDA is not available on this server"
+    },
+    "errors": {
+      "conflict": {
+        "body": "Wait a moment, then run the preview again.",
+        "title": "These records are already being imported"
+      },
+      "fileTooLarge": {
+        "body": "The size limit is {{size}} MB.",
+        "title": "This file is too large"
+      },
+      "forbidden": {
+        "body": "Ask the owner of this patient record for edit access.",
+        "title": "You do not have edit access to this patient"
+      },
+      "formats": {
+        "title": "Could not load the import options"
+      },
+      "invalidSections": {
+        "body": "Choose at least one record type to import.",
+        "title": "No record type selected"
+      },
+      "maybeCompleted": {
+        "body": "The connection was lost. The import may have finished. Run the preview again: records already imported show as duplicates.",
+        "title": "The import may have finished"
+      },
+      "network": {
+        "body": "Nothing was changed.",
+        "title": "Could not reach the server"
+      },
+      "notFound": {
+        "body": "This patient record could not be found. Reload the page and try again.",
+        "title": "This patient no longer exists"
+      },
+      "patientLoad": {
+        "title": "Could not load the patient"
+      },
+      "serverExecute": {
+        "body": "Something went wrong. Run the preview again to see what was imported.",
+        "title": "The import did not complete"
+      },
+      "serverMessage": {
+        "title": "The file could not be imported"
+      },
+      "serverPreview": {
+        "body": "Something went wrong. Try again.",
+        "title": "The preview failed"
+      },
+      "tooLarge": {
+        "body": "Choose a smaller file.",
+        "title": "This file is too large for the server"
+      },
+      "unreadable": {
+        "body": "Choose the file again.",
+        "title": "The file could not be read"
+      },
+      "wrongType": {
+        "body": "Choose a file with one of these extensions: {{extensions}}.",
+        "title": "This file type is not supported"
+      }
+    },
+    "fileBorn": "Born: {{value}}",
+    "fileGender": "Gender: {{value}}",
+    "fileLabel": "File to import",
+    "fileName": "Name: {{value}}",
+    "filePlaceholder": "Choose a file",
+    "formatLine": "{{name}} ({{extensions}})",
+    "headings": {
+      "file": "Choose a file",
+      "preview": "Review before importing",
+      "result": "Import results"
+    },
+    "maxSize": "Maximum file size: {{size}} MB",
+    "notes": {
+      "noPatient": {
+        "body": "Select a patient on the Dashboard before importing records.",
+        "title": "No patient selected"
+      },
+      "noPatientInFile": "The file gives no full name or birth date to show here.",
+      "nothingImportable": "Nothing in this file can be imported.",
+      "nothingNew": "There is nothing new to import from this file.",
+      "nothingNewSelected": "The selected record types have nothing new to import.",
+      "previousFinished": {
+        "body": "It was started before you switched records. Check that record to see what was imported.",
+        "title": "An import for the previous record has finished"
+      },
+      "previousUnknown": {
+        "body": "It was started before you switched records. Check that record to see whether anything was imported.",
+        "title": "An import for the previous record did not report a result"
+      }
+    },
+    "patientInFile": "Patient in file",
+    "patientIntro": "Records will be added to {{name}}, born {{date}}",
+    "patientIntroNoDate": "Records will be added to {{name}}",
+    "result": {
+      "batchId": "Batch ID: {{id}}",
+      "created": "Created",
+      "skippedDuplicate": "Skipped (duplicate)",
+      "skippedEdited": "Skipped (edited)",
+      "updated": "Updated",
+      "viewRecords": "View {{type}}"
+    },
+    "showAll": "Show all ({{total}})",
+    "skipEdited": "Skip records I edited in MediKeep",
+    "skipEditedOff": {
+      "body": "Records you edited in MediKeep will be updated from the file. Your notes and tags are kept.",
+      "title": "Edited records will change"
+    },
+    "status": {
+      "attention": "Something needs your attention.",
+      "finished": "The import has finished.",
+      "formatsUnavailable": "The import options could not be loaded.",
+      "importing": "Importing records. Please wait.",
+      "loading": "Please wait while the page loads.",
+      "loadingFormats": "Please wait while the import options load.",
+      "noPatient": "No patient is selected.",
+      "noneSelected": "No record type is selected.",
+      "previewEmpty": "Preview ready. There is nothing to import.",
+      "previewReady": "Preview ready. Review it and choose what to import.",
+      "previewing": "Reading the file and preparing the preview.",
+      "previousRecord": "An import for the previous record ended while you were away. Check that record.",
+      "ready": "Ready for a file.",
+      "viewOnly": "Import is not available with view-only access."
+    },
+    "table": {
+      "changed": "Changed",
+      "duplicate": "Duplicate",
+      "edited": "Edited in MediKeep",
+      "importType": "Import {{type}}",
+      "include": "Include",
+      "new": "New",
+      "type": "Record type"
+    },
+    "unsupportedLine": "{{name}}: {{number}}",
+    "unsupportedTitle": "Not imported (unsupported types)"
+  },
   "templates": {
     "categories": "{{count}} categories",
     "categories_one": "{{count}} categories",
