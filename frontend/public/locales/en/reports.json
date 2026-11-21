@@ -232,6 +232,7 @@
       "bulkExportComplete_other": "Bulk export completed successfully! Your ZIP file containing {{count}} data types has been downloaded.",
       "exportComplete": "Export completed successfully! Your {{format}} file has been downloaded."
     },
+    "tabLabel": "Export",
     "title": "Export Health Records"
   },
   "import": {
@@ -370,6 +371,7 @@
       "ready": "Ready for a file.",
       "viewOnly": "Import is not available with view-only access."
     },
+    "tabLabel": "Import",
     "table": {
       "changed": "Changed",
       "duplicate": "Duplicate",

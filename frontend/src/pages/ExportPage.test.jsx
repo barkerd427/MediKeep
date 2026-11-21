@@ -70,6 +70,21 @@ vi.mock('../services/logger', () => ({
   default: { info: vi.fn(), error: vi.fn(), warn: vi.fn(), debug: vi.fn() },
 }));
 
+// The panel makes its own requests; the page tests only need to see whether it
+// is mounted and to drive its busy report.
+vi.mock('../components/medical/HealthRecordImportPanel', () => ({
+  default: ({ onBusyChange }) => (
+    <div data-testid="import-panel">
+      <button type="button" onClick={() => onBusyChange(true)}>
+        mock start import
+      </button>
+      <button type="button" onClick={() => onBusyChange(false)}>
+        mock end import
+      </button>
+    </div>
+  ),
+}));
+
 vi.mock('../components', () => ({
   PageHeader: ({ title }) => <div data-testid="page-header">{title}</div>,
 }));
@@ -338,5 +353,163 @@ describe('ExportPage scope labels', () => {
       'export.buttons.exportAs',
       expect.objectContaining({ scope: 'immunizations' })
     );
+  });
+});
+
+describe('ExportPage Import/Export tabs', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    exportService.getSummary.mockResolvedValue({ data: { counts: {} } });
+    exportService.getSupportedFormats.mockResolvedValue({
+      formats: [{ value: 'json', label: 'JSON', description: 'JSON export' }],
+      scopes: SCOPES,
+    });
+  });
+
+  it('shows an Export tab, selected, and an Import tab', async () => {
+    renderExportPage();
+
+    const tablist = await screen.findByRole('tablist');
+    const exportTab = within(tablist).getByRole('tab', { name: 'Export' });
+    const importTab = within(tablist).getByRole('tab', { name: 'Import' });
+    expect(exportTab).toHaveAttribute('aria-selected', 'true');
+    expect(importTab).toHaveAttribute('aria-selected', 'false');
+    expect(mockT).toHaveBeenCalledWith('reports:export.tabLabel', 'Export');
+    expect(mockT).toHaveBeenCalledWith('reports:import.tabLabel', 'Import');
+  });
+
+  it('mounts the import panel only while the Import tab is selected', async () => {
+    renderExportPage();
+    await screen.findByPlaceholderText(
+      'export.configuration.dataToExport.placeholder'
+    );
+    expect(screen.queryByTestId('import-panel')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Import' }));
+    expect(await screen.findByTestId('import-panel')).toBeInTheDocument();
+    expect(
+      screen.queryByPlaceholderText(
+        'export.configuration.dataToExport.placeholder'
+      )
+    ).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Export' }));
+    expect(
+      await screen.findByPlaceholderText(
+        'export.configuration.dataToExport.placeholder'
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId('import-panel')).not.toBeInTheDocument();
+  });
+
+  it('renders the header and tabs while the summary is still loading', async () => {
+    exportService.getSummary.mockReturnValue(new Promise(() => {}));
+    renderExportPage();
+
+    expect(screen.getByTestId('page-header')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Export' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Import' })).toBeInTheDocument();
+    expect(screen.getByText('Loading export options...')).toBeInTheDocument();
+
+    // The Import tab is usable before the Export data has arrived.
+    await userEvent.click(screen.getByRole('tab', { name: 'Import' }));
+    expect(await screen.findByTestId('import-panel')).toBeInTheDocument();
+  });
+
+  it('renders the tabs and the error alert when the summary fails to load', async () => {
+    exportService.getSummary.mockRejectedValue(
+      Object.assign(new Error('boom'), { status: 500 })
+    );
+    renderExportPage();
+
+    expect(
+      await screen.findByText('export.errors.loadFailed')
+    ).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Export' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Import' })).toBeInTheDocument();
+  });
+
+  it('disables both tabs while the panel reports an import in progress', async () => {
+    renderExportPage();
+    await userEvent.click(await screen.findByRole('tab', { name: 'Import' }));
+    expect(screen.getByRole('tab', { name: 'Import' })).toBeEnabled();
+    expect(screen.getByRole('tab', { name: 'Export' })).toBeEnabled();
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'mock start import' })
+    );
+    expect(screen.getByRole('tab', { name: 'Export' })).toBeDisabled();
+    expect(screen.getByRole('tab', { name: 'Import' })).toBeDisabled();
+
+    // A click on the disabled Export tab changes nothing.
+    await userEvent.click(screen.getByRole('tab', { name: 'Export' }));
+    expect(screen.getByTestId('import-panel')).toBeInTheDocument();
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'mock end import' })
+    );
+    expect(screen.getByRole('tab', { name: 'Export' })).toBeEnabled();
+    expect(screen.getByRole('tab', { name: 'Import' })).toBeEnabled();
+  });
+
+  it('shows the error alert on the Export tab only', async () => {
+    exportService.getSummary.mockRejectedValue(
+      Object.assign(new Error('boom'), { status: 500 })
+    );
+    renderExportPage();
+    expect(
+      await screen.findByText('export.errors.loadFailed')
+    ).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Import' }));
+    expect(await screen.findByTestId('import-panel')).toBeInTheDocument();
+    expect(
+      screen.queryByText('export.errors.loadFailed')
+    ).not.toBeInTheDocument();
+  });
+
+  it('shows the success alert on the Export tab only', async () => {
+    exportService.downloadExport.mockResolvedValue(undefined);
+    renderExportPage();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'export.buttons.exportAs' })
+    );
+    expect(
+      await screen.findByText('export.success.exportComplete')
+    ).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Import' }));
+    expect(await screen.findByTestId('import-panel')).toBeInTheDocument();
+    expect(
+      screen.queryByText('export.success.exportComplete')
+    ).not.toBeInTheDocument();
+  });
+
+  it('shows the loading indicator on the Export tab only', async () => {
+    exportService.getSummary.mockReturnValue(new Promise(() => {}));
+    renderExportPage();
+    expect(screen.getByText('Loading export options...')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Import' }));
+    expect(await screen.findByTestId('import-panel')).toBeInTheDocument();
+    expect(
+      screen.queryByText('Loading export options...')
+    ).not.toBeInTheDocument();
+  });
+
+  it('keeps the export settings across a visit to the Import tab', async () => {
+    renderExportPage();
+    await userEvent.click(
+      await screen.findByText('export.exportMode.bulkExport')
+    );
+    expect(screen.getByTestId('bulk-scope-selection')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Import' }));
+    expect(await screen.findByTestId('import-panel')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: 'Export' }));
+
+    expect(
+      await screen.findByTestId('bulk-scope-selection')
+    ).toBeInTheDocument();
   });
 });
