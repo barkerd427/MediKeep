@@ -342,6 +342,14 @@ describe('classifyImportError', () => {
     }
   });
 
+  it('the service skipEdited guard is a pre-request failure, never "may have finished"', () => {
+    const guard = Object.assign(new TypeError('skipEdited must be a boolean'), {
+      code: 'IMPORT_OPTIONS_INVALID',
+    });
+    expect(classifyImportError(guard, 'execute')).toEqual({ kind: 'server' });
+    expect(classifyImportError(guard, 'preview')).toEqual({ kind: 'server' });
+  });
+
   it('copes with non-Error values', () => {
     expect(classifyImportError(null, 'preview')).toEqual({ kind: 'network' });
     expect(classifyImportError('boom', 'execute')).toEqual({

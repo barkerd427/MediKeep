@@ -141,6 +141,17 @@ function isInvalidSections(error: unknown): boolean {
   );
 }
 
+// The service refuses a non-boolean skipEdited before any request. Matched by
+// code for the same reason as above. Nothing was sent, so it is neither a
+// network loss nor a possible import; the generic message makes no claim.
+function isInvalidOptions(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { code?: unknown }).code === 'IMPORT_OPTIONS_INVALID'
+  );
+}
+
 /** Sort a failed import request into the case the panel must show. */
 export function classifyImportError(
   error: unknown,
@@ -156,6 +167,10 @@ export function classifyImportError(
 
   if (isInvalidSections(error)) {
     return { kind: 'invalidSections' };
+  }
+
+  if (isInvalidOptions(error)) {
+    return { kind: 'server' };
   }
 
   const status = statusOf(error);
