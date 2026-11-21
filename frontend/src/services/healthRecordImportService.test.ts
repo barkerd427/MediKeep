@@ -9,6 +9,7 @@ vi.mock('./apiClient', () => ({
 
 import { apiClient } from './apiClient';
 import {
+  type ExecuteOptions,
   executeImport,
   IMPORT_SECTIONS_INVALID,
   InvalidImportSectionsError,
@@ -31,7 +32,7 @@ const makeFile = () =>
 
 describe('healthRecordImportService', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
   });
 
   describe('getImportFormats', () => {
@@ -92,6 +93,7 @@ describe('healthRecordImportService', () => {
       expect((formData.get('file') as File).name).toBe('record.json');
       expect(formData.get('sections')).toBe('condition,allergy');
       expect(formData.get('skip_edited')).toBe('false');
+      expect([...formData.keys()]).toEqual(['file', 'sections', 'skip_edited']);
       expect(signalOf(config)).toBeUndefined();
       expect(result).toEqual(body);
     });
@@ -153,6 +155,22 @@ describe('healthRecordImportService', () => {
     ])('throws on malformed sections: %s', async (_label, sections) => {
       await expectInvalid(sections);
     });
+
+    it.each([
+      ['undefined', undefined],
+      ['null', null],
+    ])(
+      'throws InvalidImportSectionsError when options is %s and makes no request',
+      async (_label, options) => {
+        const error = await executeImport(
+          7,
+          makeFile(),
+          options as unknown as ExecuteOptions
+        ).catch((e: unknown) => e);
+        expect(error).toBeInstanceOf(InvalidImportSectionsError);
+        expect(mockPostForm).not.toHaveBeenCalled();
+      }
+    );
 
     it('trims and de-duplicates sections before sending', async () => {
       mockPostForm.mockResolvedValue({ data: {} });

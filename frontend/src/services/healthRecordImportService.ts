@@ -59,7 +59,8 @@ export const IMPORT_SECTIONS_INVALID = 'IMPORT_SECTIONS_INVALID';
 
 /**
  * Thrown before any request when the section list cannot be sent safely.
- * It has no `status`, so callers can tell it from a network failure.
+ * A network failure also has no `status`, so callers must tell this apart by
+ * the class or its `code`.
  */
 export class InvalidImportSectionsError extends Error {
   readonly code = IMPORT_SECTIONS_INVALID;
@@ -139,13 +140,13 @@ export async function previewImport(
 export async function executeImport(
   patientId: number,
   file: File,
-  { sections, skipEdited }: ExecuteOptions
+  options: ExecuteOptions
 ): Promise<ImportExecuteResponse> {
-  const chosen = normaliseSections(sections);
+  const chosen = normaliseSections(options?.sections);
   const formData = new FormData();
   formData.append('file', file);
   formData.append('sections', chosen.join(','));
-  formData.append('skip_edited', String(skipEdited));
+  formData.append('skip_edited', String(options?.skipEdited));
   const response = await apiClient.postForm(
     `${BASE}/patient/${patientId}/import/execute`,
     formData
