@@ -114,6 +114,26 @@ function hasCounts(data: unknown): boolean {
   );
 }
 
+// Replies are not schema-checked beyond `counts`. These helpers keep a list
+// or map field of the wrong type, or a non-string list item, from throwing
+// while rendering: such values are dropped or shown as empty.
+function asStringList(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string')
+    : [];
+}
+
+// A count cell that is not a finite number is shown as 0.
+function shownCount(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
 function failureFields(error: unknown): {
   status: number | undefined;
   errorCode: string | undefined;
@@ -277,7 +297,6 @@ export default function HealthRecordImportPanel({
     setAlert(null);
     setFile(null);
     setPreviousNotice(null);
-    resetFileRef.current?.();
     // Move focus to the heading only when it is inside the panel or nowhere
     // (body): never pull it from a control elsewhere on the page.
     const active = document.activeElement;
@@ -342,6 +361,8 @@ export default function HealthRecordImportPanel({
       formatsData.max_file_size_bytes
     );
     if (check !== 'ok') {
+      // The value stays null, so Mantine does not clear the input itself: the
+      // rejected file would stay selected and choosing it again fire no change.
       setFile(null);
       resetFileRef.current?.();
       setAlert({
@@ -386,9 +407,9 @@ export default function HealthRecordImportPanel({
       } catch (readError) {
         logFailure('preview', readError);
         if (mountedRef.current && resetGenRef.current === generation) {
-          // Drop the file so choosing it again fires a change event.
+          // Dropping the file clears the input (Mantine resets it when the
+          // value becomes null), so choosing it again fires a change event.
           setFile(null);
-          resetFileRef.current?.();
           setAlert({ kind: 'unreadable', step: 'preview' });
         }
         return;
@@ -479,10 +500,8 @@ export default function HealthRecordImportPanel({
       }
       setResult(data);
       setShowAllWarnings(false);
-      setShowAllUnsupported(false);
       setSession(null);
       setFile(null);
-      resetFileRef.current?.();
     } catch (error) {
       const info = classifyImportError(error, 'execute');
       if (info.kind !== 'aborted') {
@@ -517,7 +536,6 @@ export default function HealthRecordImportPanel({
     setSession(null);
     setFile(null);
     setAlert(null);
-    resetFileRef.current?.();
     setFocusTick(tick => tick + 1);
   };
 
@@ -824,7 +842,7 @@ export default function HealthRecordImportPanel({
                 size="xs"
                 variant="light"
                 onClick={handlePreview}
-                disabled={previewing || !file}
+                disabled={!file || !canUseFile || previewing || executing}
               >
                 {info.action === 'retry'
                   ? t('shared:labels.retry', 'Retry')
@@ -948,7 +966,7 @@ export default function HealthRecordImportPanel({
 
   const renderPreview = (current: PreviewSession) => {
     const { data } = current;
-    const unsupportedLines = Object.entries(data.unsupported ?? {}).map(
+    const unsupportedLines = Object.entries(asRecord(data.unsupported)).map(
       ([name, count]) =>
         t('reports:import.unsupportedLine', '{{name}}: {{number}}', {
           name,
@@ -958,7 +976,7 @@ export default function HealthRecordImportPanel({
     const filePatient = data.patient;
     return (
       <Stack gap="md">
-        <Title order={3} ref={headingRef} tabIndex={-1}>
+        <Title order={2} ref={headingRef} tabIndex={-1}>
           {t('reports:import.headings.preview', 'Review before importing')}
         </Title>
 
@@ -1029,10 +1047,10 @@ export default function HealthRecordImportPanel({
                   return (
                     <Table.Tr key={key}>
                       <Table.Th scope="row">{label}</Table.Th>
-                      <Table.Td>{row?.new}</Table.Td>
-                      <Table.Td>{row?.duplicate}</Table.Td>
-                      <Table.Td>{row?.changed}</Table.Td>
-                      <Table.Td>{row?.edited}</Table.Td>
+                      <Table.Td>{shownCount(row?.new)}</Table.Td>
+                      <Table.Td>{shownCount(row?.duplicate)}</Table.Td>
+                      <Table.Td>{shownCount(row?.changed)}</Table.Td>
+                      <Table.Td>{shownCount(row?.edited)}</Table.Td>
                       <Table.Td>
                         <Checkbox
                           aria-label={t(
@@ -1134,7 +1152,7 @@ export default function HealthRecordImportPanel({
           </Alert>
         )}
 
-        {renderWarnings(data.warnings ?? [])}
+        {renderWarnings(asStringList(data.warnings))}
         {renderAlert()}
 
         <Group>
@@ -1155,7 +1173,7 @@ export default function HealthRecordImportPanel({
     const keys = Object.keys(data.counts);
     return (
       <Stack gap="md">
-        <Title order={3} ref={headingRef} tabIndex={-1}>
+        <Title order={2} ref={headingRef} tabIndex={-1}>
           {t('reports:import.headings.result', 'Import results')}
         </Title>
         <Group gap="xs">
@@ -1196,17 +1214,17 @@ export default function HealthRecordImportPanel({
                 return (
                   <Table.Tr key={key}>
                     <Table.Th scope="row">{typeLabel(key)}</Table.Th>
-                    <Table.Td>{row?.created}</Table.Td>
-                    <Table.Td>{row?.updated}</Table.Td>
-                    <Table.Td>{row?.skipped_duplicate}</Table.Td>
-                    <Table.Td>{row?.skipped_edited}</Table.Td>
+                    <Table.Td>{shownCount(row?.created)}</Table.Td>
+                    <Table.Td>{shownCount(row?.updated)}</Table.Td>
+                    <Table.Td>{shownCount(row?.skipped_duplicate)}</Table.Td>
+                    <Table.Td>{shownCount(row?.skipped_edited)}</Table.Td>
                   </Table.Tr>
                 );
               })}
             </Table.Tbody>
           </Table>
         </Table.ScrollContainer>
-        {renderWarnings(data.warnings ?? [])}
+        {renderWarnings(asStringList(data.warnings))}
         <Group>
           {keys.map(key => {
             const info = recordTypeInfo(key);
@@ -1285,7 +1303,7 @@ export default function HealthRecordImportPanel({
     return (
       <Stack gap="md">
         {!session && (
-          <Title order={3} ref={headingRef} tabIndex={-1}>
+          <Title order={2} ref={headingRef} tabIndex={-1}>
             {t('reports:import.headings.file', 'Choose a file')}
           </Title>
         )}

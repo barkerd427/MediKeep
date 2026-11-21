@@ -2717,3 +2717,206 @@ describe('HealthRecordImportPanel third review round', () => {
     expect(mockExecute).not.toHaveBeenCalled();
   });
 });
+
+describe('HealthRecordImportPanel fourth review round', () => {
+  it('collapses an expanded unsupported list for the next preview', async () => {
+    const many = Object.fromEntries(
+      Array.from({ length: 30 }, (_, i) => [`Type${i}`, i + 1])
+    );
+    mockPreview.mockResolvedValue({ ...PREVIEW, unsupported: many });
+    mockExecute.mockRejectedValueOnce(apiError(500));
+    const view = await previewReady();
+    await view.user.click(
+      screen.getByRole('button', { name: 'Show all (30)' })
+    );
+    expect(screen.getAllByText(/^Type\d+: \d+$/)).toHaveLength(30);
+    await view.user.click(importButton());
+
+    await view.user.click(
+      await screen.findByRole('button', { name: 'Run preview again' })
+    );
+    await screen.findByRole('heading', { name: 'Review before importing' });
+
+    expect(screen.getAllByText(/^Type\d+: \d+$/)).toHaveLength(10);
+    expect(
+      screen.getByRole('button', { name: 'Show all (30)' })
+    ).toBeInTheDocument();
+  });
+
+  describe('list fields that are not the documented shape', () => {
+    it.each([
+      ['a string', 'plain text'],
+      ['an object', { a: 'b' }],
+      ['a number', 5],
+    ])(
+      'previews with warnings that are %s, showing no warnings',
+      async (_label, warnings) => {
+        mockPreview.mockResolvedValue({
+          ...PREVIEW,
+          warnings,
+        } as unknown as typeof PREVIEW);
+        await previewReady();
+
+        expect(screen.getByRole('table')).toBeInTheDocument();
+        expect(screen.queryByText('Warnings')).not.toBeInTheDocument();
+        expect(screen.queryByText('plain text')).not.toBeInTheDocument();
+      }
+    );
+
+    it.each([
+      ['a string', 'abc'],
+      ['an array', ['Observation']],
+      ['a number', 5],
+    ])(
+      'previews with unsupported that is %s, showing no unsupported list',
+      async (_label, unsupported) => {
+        mockPreview.mockResolvedValue({
+          ...PREVIEW,
+          unsupported,
+        } as unknown as typeof PREVIEW);
+        await previewReady();
+
+        expect(screen.getByRole('table')).toBeInTheDocument();
+        expect(
+          screen.queryByText('Not imported (unsupported types)')
+        ).not.toBeInTheDocument();
+        expect(screen.queryByText(/^0: /)).not.toBeInTheDocument();
+      }
+    );
+
+    it.each([
+      ['a string', 'plain text'],
+      ['an object', { a: 'b' }],
+    ])(
+      'shows the result screen when the reply carries warnings that are %s',
+      async (_label, warnings) => {
+        mockExecute.mockResolvedValue({
+          ...EXECUTED,
+          warnings,
+        } as unknown as typeof EXECUTED);
+        const view = await previewReady();
+        await view.user.click(importButton());
+
+        await screen.findByRole('heading', { name: 'Import results' });
+        expect(screen.getByText('Batch ID: batch-123')).toBeInTheDocument();
+        expect(screen.queryByText('Warnings')).not.toBeInTheDocument();
+      }
+    );
+  });
+
+  it('uses level 2 headings for the file, preview and result steps', async () => {
+    const view = await renderReady();
+    expect(
+      screen.getByRole('heading', { name: 'Choose a file', level: 2 })
+    ).toBeInTheDocument();
+    await choose(view.user, view.container);
+    await view.user.click(screen.getByRole('button', { name: 'Preview' }));
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Review before importing',
+        level: 2,
+      })
+    ).toBeInTheDocument();
+    await view.user.click(importButton());
+    expect(
+      await screen.findByRole('heading', { name: 'Import results', level: 2 })
+    ).toBeInTheDocument();
+  });
+
+  it('keeps only string warnings from a mixed array', async () => {
+    mockPreview.mockResolvedValue({
+      ...PREVIEW,
+      warnings: [{ msg: 'x' }, 'real', null, 4],
+    } as unknown as typeof PREVIEW);
+    await previewReady();
+
+    expect(screen.getByText('real')).toBeInTheDocument();
+    expect(screen.getByRole('table')).toBeInTheDocument();
+  });
+
+  it('keeps only string warnings from a mixed array on the result screen', async () => {
+    mockExecute.mockResolvedValue({
+      ...EXECUTED,
+      warnings: [{ msg: 'x' }, 'real result warning'],
+    } as unknown as typeof EXECUTED);
+    const view = await previewReady();
+    await view.user.click(importButton());
+
+    await screen.findByRole('heading', { name: 'Import results' });
+    expect(screen.getByText('real result warning')).toBeInTheDocument();
+  });
+
+  it('renders a count cell that is not a number as 0 in the preview', async () => {
+    mockPreview.mockResolvedValue({
+      ...PREVIEW,
+      counts: {
+        condition: { new: { a: 1 }, duplicate: 1, changed: 0, edited: 0 },
+      },
+    } as unknown as typeof PREVIEW);
+    await previewReady();
+
+    const row = screen.getByRole('row', { name: /Conditions/ });
+    const cells = within(row).getAllByRole('cell');
+    expect(cells[0]).toHaveTextContent('0');
+    expect(cells[1]).toHaveTextContent('1');
+  });
+
+  it('renders a count cell that is not a number as 0 on the result screen', async () => {
+    mockExecute.mockResolvedValue({
+      ...EXECUTED,
+      counts: {
+        condition: {
+          created: { a: 1 },
+          updated: 3,
+          skipped_duplicate: null,
+          skipped_edited: 'x',
+        },
+      },
+    } as unknown as typeof EXECUTED);
+    const view = await previewReady();
+    await view.user.click(importButton());
+
+    await screen.findByRole('heading', { name: 'Import results' });
+    const row = screen.getByRole('row', { name: /Conditions/ });
+    const cells = within(row).getAllByRole('cell');
+    expect(cells.map(cell => cell.textContent)).toEqual(['0', '3', '0', '0']);
+  });
+
+  it('disables Run preview again when the patient becomes view-only after a 500', async () => {
+    mockExecute.mockRejectedValueOnce(apiError(500));
+    const view = await previewReady();
+    await view.user.click(importButton());
+    const again = await screen.findByRole('button', {
+      name: 'Run preview again',
+    });
+    expect(again).toBeEnabled();
+
+    mockPermissions.mockReturnValue({ isViewOnly: true } as ReturnType<
+      typeof usePatientPermissions
+    >);
+    view.rerender(<HealthRecordImportPanel />);
+
+    expect(
+      screen.getByRole('button', { name: 'Run preview again' })
+    ).toBeDisabled();
+  });
+
+  it('disables Run preview again when the patient becomes view-only after a 409', async () => {
+    mockExecute.mockRejectedValueOnce(apiError(409));
+    const view = await previewReady();
+    await view.user.click(importButton());
+    await screen.findByText('These records are already being imported');
+    expect(
+      screen.getByRole('button', { name: 'Run preview again' })
+    ).toBeEnabled();
+
+    mockPermissions.mockReturnValue({ isViewOnly: true } as ReturnType<
+      typeof usePatientPermissions
+    >);
+    view.rerender(<HealthRecordImportPanel />);
+
+    expect(
+      screen.getByRole('button', { name: 'Run preview again' })
+    ).toBeDisabled();
+  });
+});
